@@ -2,6 +2,7 @@ import pandas as pd
 from flask import Flask, jsonify, request
 from flask_sqlalchemy import SQLAlchemy
 from routes.add_student import add_student_bp
+from models import db, Student
 
 app = Flask(__name__)
 
@@ -13,7 +14,8 @@ URL =  f"https://docs.google.com/spreadsheets/d/{SHEET_ID}/gviz/tq?tqx=out:csv&s
 # Database Config
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///students.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-db = SQLAlchemy(app)
+
+db.init_app(app)
 
 # Blueprint Route Registration
 app.register_blueprint(add_student_bp)
@@ -30,13 +32,33 @@ def get_result():
 
     try:
         df = pd.read_csv(URL)
-        df['name'] = df['name'].astype(str).str.strip().str.lower()
-        result = df[df['name'] == name]
+        df.columns = df.columns.str.strip().str.lower()
 
-        if result.empty:
+        if 'name' not in df.columns:
+            return jsonify({'error': 'Google Sheet missing "name" column'}), 500
+
+        df['name'] = df['name'].astype(str).str.strip().str.lower()
+        result = df[df['name'] == name].to_dict(orient='records')
+
+        db_results = Student.query.filter(
+            Student.name.ilike(name)
+        ).all()
+        db_results_dict = [
+            {
+                "name":student.name,
+                "reg_no": student.reg_no,
+                "subject": student.subject,
+                "score": student.score
+            }
+            for student in db_results
+        ]
+
+        combined_results = result + db_results_dict
+
+        if not combined_results:
             return jsonify({'message': 'Student not found'}), 404
 
-        return jsonify(result.to_dict(orient='records'))
+        return jsonify(combined_results)
 
     except Exception as e:
         return jsonify({'error': str(e)}), 500

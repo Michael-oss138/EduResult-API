@@ -16,26 +16,15 @@ def add_student():
         if not all([name, reg_no, subject, score]):
             return jsonify({'error': 'All fields are required'}), 400
 
-        conn = sqlite3.connect('students.db')
-        cursor = conn.cursor()
 
-        cursor.execute('''
-           CREATE TABLE IF NOT EXISTS results (
-             id INTEGER PRIMARY KEY AUTOINCREMENT,
-             name TEXT,
-             reg_no TEXT,
-             subject TEXT,
-             score INTEGER
-            )
-        ''')
-
-        cursor.execute('''
-            INSERT INTO results(name, reg_no, subject, score)
-            VALUES (?, ?, ?, ?)
-        ''', (name, reg_no, subject, score))
-
-        conn.commit()
-        conn.close()
+        student = Student(
+            name=name,
+            reg_no=reg_no,
+            subject=subject,
+            score=score
+        )
+        db.session.add(student)
+        db.session.comit()
 
         return jsonify({'message': 'Student result added successfully'}), 201
 
